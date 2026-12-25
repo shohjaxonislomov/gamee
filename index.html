@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>O‘yin maydoni</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0c1f1d;color:#f3f7f2;font-family:system-ui,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:420px;padding:14px}
+h1{margin:6px 0 16px;font-size:26px}
+.tile{display:flex;align-items:center;gap:14px;width:100%;margin-bottom:12px;padding:18px;border:0;border-left:6px solid;border-radius:6px 22px 22px 6px;background:#17332f;color:inherit;text-align:left;font:700 19px system-ui}
+.tile i{font-size:42px;font-style:normal}
+.tile small{display:block;font-weight:400;font-size:13px;opacity:.7}
+canvas{display:block;margin:0 auto;width:min(100%,46vh*1.2);width:min(100%,calc((100vh - 140px)*.6));border-radius:14px;touch-action:none}
+.bar{display:flex;gap:8px;margin-top:10px}
+.bar button{flex:1;border:0;border-radius:10px;padding:13px;font:700 15px system-ui;background:#ffb84d;color:#1c1400}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<section id="menu"><h1>O‘yin maydoni</h1><div id="list"></div></section>
+<section id="play" hidden><canvas id="c" width="360" height="600"></canvas>
+<div class="bar"><button id="back">Menyu</button><button id="again">Qaytadan</button><button id="share">Ulashish</button></div></section>
+</main>
+<script>
+const BOT = "https://t.me/Gamee_55_bot/play"; // masalan: https://t.me/bot_nomi/oyin_nomi
+const $ = id => document.getElementById(id), g = $("c").getContext("2d");
+let game, state, raf, last;
+const rnd = (a,b) => a + Math.random()*(b-a);
+const fill = (c,x,y,w,h,r=0) => { g.fillStyle=c; g.beginPath(); g.roundRect(x,y,w,h,r); g.fill(); };
+const dot = (c,x,y,r) => { g.fillStyle=c; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); };
+const poly = (c,p) => { g.fillStyle=c; g.beginPath(); p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y)); g.fill(); };
+const shade = (x,y,r,a,b) => { const q=g.createRadialGradient(x-r/3,y-r/3,1,x,y,r); q.addColorStop(0,a); q.addColorStop(1,b); return q; };
+const sky = (a,b,h) => { const q=g.createLinearGradient(0,0,0,h); q.addColorStop(0,a); q.addColorStop(1,b); fill(q,0,0,360,h); };
+const text = (s,y,size=22,x=180) => { g.font=`800 ${size}px system-ui`; g.textAlign="center"; g.fillStyle="#000a"; g.fillText(s,x+2,y+2); g.fillStyle="#fff"; g.fillText(s,x,y); };
+
+function car(x,y,s,c){
+  g.save(); g.translate(x,y); g.scale(s,s);
+  fill("#0006",-44,22,88,14,7);
+  fill("#111",-44,4,16,28,5); fill("#111",28,4,16,28,5);
+  fill(c,-40,-14,80,38,10);
+  poly(c,[[-28,-14],[-18,-40],[18,-40],[28,-14]]);
+  poly("#9fd4ee",[[-22,-16],[-15,-34],[15,-34],[22,-16]]);
+  fill("#ff3b30",-34,-4,16,8,3); fill("#ff3b30",18,-4,16,8,3);
+  g.restore();
+}
+
+const TEAM = [
+  {n:"Chaqmoq",no:21,kit:"#d62f45",skin:"#e8b98f",hair:"#3a2314"},
+  {n:"Bo‘ron",no:33,kit:"#2456d6",skin:"#a8714a",hair:"#111"},
+  {n:"To‘lqin",no:88,kit:"#f09a12",skin:"#f4cba6",hair:"#b4762c"}];
+const limb = (c,w,...p) => { g.strokeStyle=c; g.lineWidth=w; g.lineCap=g.lineJoin="round"; g.beginPath(); p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y)); g.stroke(); };
+function man(x,y,k,o,{kick=0,keep=false}={}){
+  g.save(); g.translate(x,y); g.scale(k,k);
+  const foot=[12+kick*22,50-kick*24];
+  for(const [hip,knee,f] of [[-9,[-12,27],[-14,50]],[9,[12+kick*10,27-kick*5],foot]]){
+    limb(o.skin,10,[hip,8],knee,f); limb("#eee",9,[(knee[0]+f[0])/2,(knee[1]+f[1])/2],f); limb("#111",10,f,[f[0]+6,f[1]+1]); }
+  const hand = keep ? [[-44,-46],[44,-46]] : [[-30,-2-kick*14],[30,-2+kick*6]];
+  hand.forEach((h,i)=>{ const d=i?1:-1; limb(o.skin,8,[d*16,-30],[d*27,keep?-30:-16],h);
+    limb(o.kit,11,[d*15,-30],[d*23,keep?-30:-22]); if(keep) dot("#fff",h[0],h[1],8); });
+  poly(o.kit,[[-19,-36],[19,-36],[14,4],[-14,4]]);
+  fill("#1b2233",-15,2,30,14,4);
+  limb(o.skin,9,[0,-38],[0,-42]);
+  dot(shade(0,-53,13,o.skin,"#7a5236"),0,-53,13);
+  g.fillStyle=o.hair; g.beginPath(); g.arc(0,-56,13,Math.PI,0); g.fill();
+  if(!kick&&keep){ dot("#111",-4,-52,2); dot("#111",4,-52,2); }
+  g.font="800 15px system-ui"; g.textAlign="center"; g.fillStyle="#fff"; g.fillText(o.no,0,-13);
+  g.restore();
+}
+
+const GAMES = [
+{ cat:"Sport", name:"Yulduzlar FC penaltisi", icon:"⚽", color:"#46c26a", hint:"Darvozaga bosib tep",
+  init(){ return {n:0,goals:0,t:-1,w:0,k:{x:180,y:250},msg:this.hint}; },
+  tap(s,x,y){ if(s.t>=0||y>360) return;
+    s.to={x:x+rnd(-18,18),y:y+rnd(-18,18)};
+    s.d=Math.random()<.35?s.to:{x:rnd(80,280),y:rnd(180,270)}; s.t=0; s.msg=""; },
+  step(s,dt){ if(s.t<0) return;
+    if(s.t<1){ s.t=Math.min(1,s.t+dt*1.8);
+      s.k.x+=(s.d.x-s.k.x)*dt*5; s.k.y+=(s.d.y-s.k.y)*dt*5;
+      if(s.t===1){ const {x,y}=s.to, inside=x>50&&x<310&&y>150&&y<300;
+        const saved=Math.hypot(x-s.k.x,y-s.k.y)<52;
+        if(inside&&!saved) s.goals++;
+        s.msg=!inside?"Tashqariga!":saved?"Qaytarildi!":"GOL!"; s.n++; s.w=1; } }
+    else if((s.w-=dt)<0){ if(s.n===5) return `${s.goals}/5 gol`;
+      s.t=-1; s.k={x:180,y:250}; s.msg=this.hint; } },
+  draw(s){
+    sky("#050b1e","#1e3a5f",150);
+    for(let i=0;i<260;i++) dot(["#789","#c66","#dc8","#8ac"][i%4],(i*47)%360,70+(i*29)%90,2);
+    for(const x of [30,330]) dot(shade(x,30,28,"#fff","#fff0"),x,30,28);
+    fill("#2a8a3c",0,160,360,440);
+    for(let i=0;i<8;i+=2) poly("#247a34",[[i*45,160],[(i+1)*45,160],[(i+1)*140-380,600],[i*140-380,600]]);
+    g.strokeStyle="#fff5"; g.lineWidth=1; g.beginPath();
+    for(let x=50;x<=310;x+=13){ g.moveTo(x,150); g.lineTo(x,300); }
+    for(let y=150;y<=300;y+=13){ g.moveTo(50,y); g.lineTo(310,y); }
+    g.stroke();
+    fill("#eee",44,144,272,7); fill("#eee",44,144,7,160); fill("#eee",309,144,7,160);
+    g.save(); g.translate(s.k.x,s.k.y); g.rotate((s.k.x-180)/120);
+    man(0,0,.95,{no:1,kit:"#1f9d8b",skin:"#d9a577",hair:"#222"},{keep:true}); g.restore();
+    const t=Math.max(0,s.t), x=180+((s.to?.x??180)-180)*t, y=450+((s.to?.y??450)-450)*t, r=20-10*t;
+    const who=Math.min(4,s.t<0?s.n:s.n-(s.t===1?1:0))%3;
+    fill("#0005",116,494,56,9,5);
+    man(142,447,1,TEAM[who],{kick:s.t>=0&&s.t<.5?Math.sin(s.t*2*Math.PI):0});
+    dot(shade(x,y+(1-t)*30,r,"#fff","#8a949c"),x,y+(1-t)*30,r); dot("#222",x+Math.sin(t*14)*r/3,y+(1-t)*30,r/3);
+    TEAM.forEach((o,i)=>{ const cx=14+i*114;
+      fill(i===who?"#fff":"#0008",cx-2,516,108,80,12); fill(o.kit,cx,518,104,76,10);
+      g.save(); g.beginPath(); g.rect(cx,518,104,54); g.clip(); man(cx+52,582,.85,o); g.restore();
+      text(o.n,589,13,cx+52); });
+    text(`Gol ${s.goals}  Zarba ${s.n}/5`,30,18); text(s.msg,355,26); } },
+
+{ cat:"Poyga", name:"Tungi trassa", icon:"🏎️", color:"#ff6b57", hint:"Barmoq bilan mashinani suring",
+  init(){ return {x:180,cars:[],wait:0,d:0}; },
+  tap(s,x){ s.x=Math.max(60,Math.min(300,x)); },
+  move(s,x){ this.tap(s,x); },
+  step(s,dt){ s.d+=dt*10; s.wait-=dt;
+    if(s.wait<0){ s.wait=Math.max(.65,1.2-s.d/600); s.cars.push({l:Math.floor(rnd(-1,2)),p:0}); }
+    for(const c of s.cars){ c.p+=dt*(.4+s.d/900)*(.4+c.p);
+      const half=20+170*c.p*c.p;
+      if(c.p>.82&&c.p<.95&&Math.abs(180+c.l*half*.62-s.x)<56) return `${Math.floor(s.d)} metr`; }
+    s.cars=s.cars.filter(c=>c.p<1.2); },
+  draw(s){
+    sky("#0b0b2a","#f08a4b",150); dot("#ffe2a8",260,120,22);
+    fill("#173b25",0,150,360,450);
+    poly("#33363d",[[160,150],[200,150],[370,600],[-10,600]]);
+    for(let i=0;i<9;i++){ const p=((i/9)+s.d/25)%1, q=p*p, y=150+450*q, h=20+170*q;
+      for(const k of [-.33,.33]) fill("#fffc",180+h*k-1-2*q,y,2+4*q,4+36*q);
+      for(const k of [-1,1]) fill(i%2?"#e33":"#eee",180+h*k-6*q,y,2+10*q,4+30*q); }
+    for(const c of s.cars){ const q=c.p*c.p; car(180+c.l*(20+170*q)*.62,150+450*q,.12+.9*q,"#3d7bff"); }
+    car(s.x,498,.85,"#e8322a");
+    text(`${Math.floor(s.d)} m`,34); } },
+
+{ cat:"Jangari", name:"Mergan", icon:"🎯", color:"#ffb84d", hint:"30 soniyada nishonlarni uring",
+  init(){ return {time:30,score:0,wait:0,t:[],f:null}; },
+  tap(s,x,y){ s.f={x,y,a:.1};
+    const i=s.t.findIndex(o=>Math.hypot(o.x-x,o.y-y)<o.r);
+    if(i>=0){ s.score+=Math.hypot(s.t[i].x-x,s.t[i].y-y)<s.t[i].r/3?3:1; s.t.splice(i,1); } },
+  step(s,dt){ s.time-=dt; s.wait-=dt; if(s.f) s.f.a-=dt;
+    if(s.wait<0){ s.wait=.6; s.t.push({x:rnd(40,320),y:rnd(100,440),r:rnd(22,36),v:rnd(-70,70),life:2}); }
+    for(const o of s.t){ o.x+=o.v*dt; o.life-=dt; }
+    s.t=s.t.filter(o=>o.life>0);
+    if(s.time<=0) return `${s.score} ball`; },
+  draw(s){
+    sky("#6fa8d6","#e9d9b0",600); fill("#7a5a35",0,470,360,130);
+    for(let x=0;x<360;x+=45) fill("#63472a",x,470,4,130);
+    for(const o of s.t){ fill("#5a3d22",o.x-3,o.y,6,o.r+24);
+      [1,.66,.33].forEach((k,i)=>dot(i%2?"#fff":"#d62828",o.x,o.y,o.r*k)); }
+    if(s.f&&s.f.a>0) dot(shade(s.f.x,s.f.y,26,"#fff","#ffa50000"),s.f.x,s.f.y,26);
+    g.save(); g.translate(180,640); g.rotate(s.f?Math.atan2(s.f.x-180,640-s.f.y):0);
+    const steel=g.createLinearGradient(-14,0,14,0);
+    ["#15171a","#8a9099","#33373d","#0c0d0f"].forEach((c,i)=>steel.addColorStop(i/3,c));
+    fill(steel,-5,-215,10,90,3); fill("#0c0d0f",-3,-226,6,14); fill(steel,-9,-135,18,50,3);
+    fill("#6b3f1f",-13,-190+55,26,34,7); fill(steel,-15,-102,30,58,5);
+    fill("#0c0d0f",-7,-132,14,62,7); dot("#5ad1ff",0,-129,4);
+    poly("#25282d",[[13,-78],[34,-50],[28,-38],[12,-55]]);
+    poly("#7a4a24",[[-15,-48],[15,-48],[30,40],[-30,40]]);
+    dot("#c98e66",-13,-118,11); dot("#c98e66",15,-52,12); g.restore();
+    text(`Ball ${s.score}   ${Math.ceil(s.time)} s`,36); } },
+
+{ cat:"Boshqotirma", name:"Juftini top", icon:"🧩", color:"#b58cff", hint:"Bir xil rasmlarni toping",
+  init(){ const a=[..."🍎🚀🐱⚽🎸🌵🍕💎"];
+    return {cards:[...a,...a].sort(()=>Math.random()-.5).map(v=>({v})),open:[],moves:0,w:0}; },
+  tap(s,x,y){ const c=Math.floor((x-12)/85), r=Math.floor((y-100)/105), k=s.cards[r*4+c];
+    if(c<0||c>3||!k||k.up||s.open.length>1) return;
+    k.up=true; s.open.push(k);
+    if(s.open.length===2){ s.moves++; s.w=.7; } },
+  step(s,dt){ if(s.open.length<2||(s.w-=dt)>0) return;
+    const [a,b]=s.open; if(a.v!==b.v) a.up=b.up=false; s.open=[];
+    if(s.cards.every(k=>k.up)) return `${s.moves} urinish`; },
+  draw(s){ sky("#241447","#0c1f1d",600);
+    s.cards.forEach((k,i)=>{ const x=14+i%4*85, y=102+Math.floor(i/4)*105;
+      fill("#0006",x+3,y+5,77,97,12); fill(k.up?"#fff":"#7a55d6",x,y,77,97,12);
+      text(k.up?k.v:"?",y+62,38,x+38); });
+    text(`Urinish: ${s.moves}`,50); } }
+];
+
+function open(G){ game=G; state=G.init(); $("menu").hidden=true; $("play").hidden=false;
+  cancelAnimationFrame(raf); last=performance.now(); raf=requestAnimationFrame(loop); state.run=true; }
+function loop(now){
+  const dt=Math.min(.05,Math.max(0,(now-last)/1000)); last=now;
+  const result=state.run?game.step(state,dt):null;
+  game.draw(state);
+  if(result){ state.run=false; state.result=result; }
+  if(state.result){ fill("#000b",30,230,300,120,18); text("O‘yin tugadi",275,20); text(state.result,322,32); }
+  raf=requestAnimationFrame(loop);
+}
+function point(e){ const b=$("c").getBoundingClientRect(); return [(e.clientX-b.left)*360/b.width,(e.clientY-b.top)*600/b.height]; }
+$("c").onpointerdown = e => state.run && game.tap(state,...point(e));
+$("c").onpointermove = e => state.run && game.move?.(state,...point(e));
+$("back").onclick = () => { cancelAnimationFrame(raf); $("play").hidden=true; $("menu").hidden=false; };
+$("again").onclick = () => open(game);
+$("share").onclick = () => {
+  const url="https://t.me/share/url?url="+encodeURIComponent(BOT||location.href.split("#")[0])+
+    "&text="+encodeURIComponent(`${game.name}: ${state.result||"o‘ynab ko‘ring"}`);
+  if(window.Telegram&&Telegram.WebApp.initData) Telegram.WebApp.openTelegramLink(url); else window.open(url,"_blank");
+};
+for(const G of GAMES){
+  const b=document.createElement("button"); b.className="tile"; b.style.borderColor=G.color;
+  b.innerHTML=`<i>${G.icon}</i><span>${G.cat}: ${G.name}<small>${G.hint}</small></span>`;
+  b.onclick=()=>open(G); $("list").append(b);
+}
+for(const [q,i,n,c] of [["chess","♞","Shaxmat","#f0d9b5"],["shashka","⛂","Shashka","#ff6b57"]]){
+  const b=document.createElement("button"); b.className="tile"; b.style.borderColor=c;
+  b.innerHTML=`<i>${i}</i><span>${n}<small>Bot yoki do‘st bilan</small></span>`;
+  b.onclick=()=>location.href="taxta.html?g="+q+location.hash; $("list").append(b);
+}
+if(window.Telegram){ Telegram.WebApp.expand(); Telegram.WebApp.disableVerticalSwipes?.(); }
+</script>
+</body>
+</html>
